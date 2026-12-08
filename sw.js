@@ -1,6 +1,6 @@
 // Guarda o app no celular para abrir rápido e funcionar sem internet (os dados vêm do GitHub quando houver internet).
 // Só arquivos do próprio site passam por aqui; o GitHub (api.github.com) nunca é guardado em cache.
-const VERSAO = '784400173d4a';
+const VERSAO = 'e594a87dff40';
 const CACHE = `cf-${VERSAO}`;
 const BASICOS = ['./', 'index.html', 'estilo.css', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/apple-180.png',
   'js/app.js', 'js/cofre-local.js', 'js/ui.js', 'js/ocr-celular.js', 'js/ocr-linhas.js',
@@ -9,7 +9,7 @@ const BASICOS = ['./', 'index.html', 'estilo.css', 'manifest.webmanifest', 'icon
   'js/comum/sync/cripto.js', 'js/comum/sync/github.js', 'js/comum/sync/orquestrar.js', 'js/comum/sync/sincronizar.js', 'js/comum/sync/configuracao.js'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASICOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASICOS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

@@ -17,7 +17,7 @@ export function blocoPagamento(est, mesId) {
     ${barra(s.total ? s.pago / s.total : 0, false)}
     ${s.pagamentos.length ? html`<ul class="lista-gastos">${s.pagamentos.map((p) => html`<li><span class="data">${dataBR(p.data).slice(0, 5)}</span><span class="desc">Pagamento</span><b>${brl(p.valor)}</b><button class="icone-btn pequeno" data-pag-apagar="${p.id}" aria-label="Apagar pagamento">${I.lixo}</button></li>`)}</ul>` : ''}
     <form class="pag-form" autocomplete="off">
-      <input name="valor" inputmode="decimal" placeholder="Valor" value="${s.falta > 0 ? s.falta.toFixed(2).replace('.', ',') : ''}" aria-label="Valor pago">
+      <input name="valor" inputmode="numeric" data-moeda placeholder="Valor" value="${s.falta > 0 ? s.falta.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}" aria-label="Valor pago">
       <input name="data" type="date" value="${hojeISO()}" aria-label="Data do pagamento">
       <button class="btn primario" type="submit">${I.check} Lançar</button>
     </form>

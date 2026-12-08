@@ -221,7 +221,38 @@ window.addEventListener('online', () => { if (est.chave) sincronizar(); });
 window.addEventListener('focusout', () => { if (pendente && est.tela !== 'lancar') setTimeout(() => { if (pendente && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) { pendente = false; desenhar(); } }, 50); });
 export function marcarPendenteVisto() { if (pendente) { pendente = false; desenhar(); } }
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// ---------- valores em dinheiro: digita só números e vira R$ (como máquina de cartão) ----------
+// 1 → 0,01 · 12 → 0,12 · 1234 → 12,34 · 123456 → 1.234,56 (o "-" na frente é mantido, para estornos)
+export function formatarDigitos(v) {
+  const neg = /^\s*[-–−]/.test(String(v));
+  const dig = String(v).replace(/\D/g, '').replace(/^0+/, '').slice(0, 11);
+  if (!dig) return '';
+  return (neg ? '-' : '') + (Number(dig) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.matches?.('input[data-moeda]')) el.value = formatarDigitos(el.value);
+}, true); // captura: formata antes de a tela ler o campo
+document.addEventListener('focusin', (e) => { if (e.target.matches?.('input[data-moeda]')) setTimeout(() => e.target.select?.(), 0); });
+
+// ---------- atualização automática do app ----------
+// Ao abrir/voltar para o app ele procura versão nova; quando ela é instalada, recarrega sozinho
+// assim que for seguro (na tela do PIN, ou na próxima vez que você voltar para o app).
+let atualizacaoPronta = false;
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const temControle = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!temControle) return; // primeira instalação, não é atualização
+    if (!est.chave) location.reload(); // na tela do PIN: recarrega na hora
+    else { atualizacaoPronta = true; avisar('Versão nova do app instalada. Ela entra na próxima vez que você abrir o app.'); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && atualizacaoPronta && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) location.reload();
+  });
+}
 aplicarTema(aparenciaEfetiva(null)); // tema guardado no celular já na tela do PIN
 (async () => {
   try { if (await cofre.temLigacao()) telaPin(); else telaParear(); } catch (e) { montar(raiz, html`<main class="entrada"><h1>Controle Financeiro</h1><p class="erro">${e.message}</p></main>`); }

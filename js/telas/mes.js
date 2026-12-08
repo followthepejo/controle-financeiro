@@ -7,7 +7,7 @@ import { seletorMes, I } from '../ui.js';
 import { blocoPagamento, ligarPagamento } from '../pagamento-fatura.js';
 
 const NOMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-const v2 = (n) => (Number(n) || 0).toFixed(2).replace('.', ',');
+const v2 = (n) => (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function render(est, raiz, ctx) {
   const d = est.dados;
@@ -22,7 +22,7 @@ export function render(est, raiz, ctx) {
   const porDia = dias > 0 ? r.saldo / dias : null;
   const per = periodoFatura(d, mes);
   // attr é sempre um texto fixo do código (ex.: data-rec="extra"), por isso entra sem escapar
-  const campo = (attr, valor) => html`<input class="num-campo" ${cru(attr)} value="${v2(valor)}" inputmode="decimal">`;
+  const campo = (attr, valor) => html`<input class="num-campo" ${cru(attr)} value="${v2(valor)}" inputmode="numeric" data-moeda>`;
   // gastos: mesma tabela do PC (busca, categoria, ordenar por coluna; padrão = assinaturas, parcelas, mais recentes)
   const t = norm(est.buscaMes || '');
   const fcat = est.catMes || '';
@@ -180,7 +180,7 @@ function editarGasto(est, ctx, mes, g) {
     <h3>Editar gasto · ${nomeMes(mes.id)}</h3>
     <p class="sutil pequeno">${noCartao ? html`O lançamento do cartão (<b>${noCartao.descricao}</b>) acompanha.` : 'Este gasto não está no cartão (débito, ou ainda não ligado).'}</p>
     <label>Nome<input name="descricao" value="${g.descricao}" maxlength="120" required></label>
-    <div class="duas"><label>Data<input name="data" type="date" value="${g.data || ''}"></label><label>Valor<input name="valor" inputmode="decimal" value="${v2(g.valor)}" required></label></div>
+    <div class="duas"><label>Data<input name="data" type="date" value="${g.data || ''}"></label><label>Valor<input name="valor" inputmode="numeric" data-moeda value="${v2(g.valor)}" required></label></div>
     <div class="duas"><label>Parcela<input name="parcela" value="${g.parcela || '1/1'}" maxlength="10" placeholder="1/1 ou Fixo"></label>
       <label>Categoria<select name="tipo"><option value="">— sem categoria —</option>${cats.map((c) => html`<option value="${c.nome}" ${c.nome === g.tipo ? 'selected' : ''}>${c.nome}</option>`)}</select></label></div>
     <label class="linha-check"><input type="checkbox" name="oculto" ${g.oculto ? 'checked' : ''}> Ocultar (fica apagadinho e não soma)</label>

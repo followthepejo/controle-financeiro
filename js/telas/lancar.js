@@ -19,7 +19,7 @@ export function render(est, raiz, ctx) {
 
   montar(raiz, html`
     <form class="form-lancar" id="form" autocomplete="off">
-      <label class="valor-grande"><span>R$</span><input id="valor" inputmode="decimal" placeholder="0,00" value="${f.valor}" aria-label="Valor" enterkeyhint="next"></label>
+      <label class="valor-grande"><span>R$</span><input id="valor" inputmode="numeric" data-moeda placeholder="0,00" value="${f.valor}" aria-label="Valor" enterkeyhint="next"></label>
       <label>Descrição<input id="descricao" list="nomes" value="${f.descricao}" placeholder="Ex.: Mercado, Uber, Posto…" maxlength="120" enterkeyhint="done" autocapitalize="sentences"></label>
       <datalist id="nomes">${nomes.map((n) => html`<option value="${n}">`)}</datalist>
       <div class="duas">
@@ -58,7 +58,7 @@ export function render(est, raiz, ctx) {
     if (assin) {
       tipo = cats.find((c) => norm(c.nome) === 'assinatura')?.nome || '';
       f.parcelas = 'fixo'; $('#parcelas').value = 'fixo';
-      if (!f.valor && assin.valor) { f.valor = assin.valor.toFixed(2).replace('.', ','); $('#valor').value = f.valor; }
+      if (!f.valor && assin.valor) { f.valor = assin.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); $('#valor').value = f.valor; }
     } else if (ap && ap.tipo && !ap.catConflito) tipo = ap.tipo;
     else { mapa = mapa || mapaAprendido(d); tipo = sugerirCategoria(d, mapa, f.descricao); }
     if (tipo && cats.some((c) => c.nome === tipo)) { f.tipo = tipo; $('#tipo').value = tipo; }

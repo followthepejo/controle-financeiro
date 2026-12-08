@@ -62,7 +62,7 @@ export function render(est, raiz, ctx) {
         ${x.nomeSalvo ? html`<small class="sutil">nome salvo · lido: ${x.lido}</small>` : ''}
         <div class="tres">
           <input type="date" data-c="data" value="${x.data}" aria-label="Data">
-          <input data-c="valor" value="${x.valor.toFixed(2).replace('.', ',')}" inputmode="decimal" aria-label="Valor">
+          <input data-c="valor" value="${x.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}" inputmode="numeric" data-moeda aria-label="Valor">
           <input data-c="parcela" value="${x.parcela}" maxlength="10" aria-label="Parcela">
         </div>
         <div class="duas">

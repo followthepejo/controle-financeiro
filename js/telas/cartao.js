@@ -76,7 +76,7 @@ function editar(est, ctx, x) {
     <h3>Editar lançamento</h3>
     ${x.quem === eu ? html`<p class="sutil pequeno">${ligado ? html`Também atualiza no seu mês de ${nomeMes(ligado.mes.id)}: <b>${ligado.gasto.descricao}</b>.` : 'Não achei este gasto no seu mês: muda só no cartão.'}</p>` : ''}
     <label>Nome<input name="descricao" value="${x.descricao}" maxlength="120" required></label>
-    <div class="duas"><label>Data<input name="data" type="date" value="${x.data}" required></label><label>Valor<input name="valor" inputmode="decimal" value="${x.valor.toFixed(2).replace('.', ',')}" required></label></div>
+    <div class="duas"><label>Data<input name="data" type="date" value="${x.data}" required></label><label>Valor<input name="valor" inputmode="numeric" data-moeda value="${x.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}" required></label></div>
     <div class="duas"><label>Parcela<input name="parcelas" value="${x.parcelas || '1/1'}" maxlength="10" placeholder="1/1 ou Fixo"></label>
       <label>De quem<select name="quem">${[...new Set([...d.config.pessoas, x.quem])].map((p) => html`<option ${p === x.quem ? 'selected' : ''}>${p}</option>`)}</select></label></div>
     <label>Categoria<select name="tipo"><option value="">— sem categoria —</option>${cats.map((c) => html`<option value="${c.nome}" ${c.nome === (x.tipo || ligado?.gasto.tipo) ? 'selected' : ''}>${c.nome}</option>`)}</select></label>

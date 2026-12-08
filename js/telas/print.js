@@ -156,10 +156,13 @@ export function render(est, raiz, ctx) {
     const ativos = marcados.filter((x) => x.acao !== 'existe');
     const eu = d.config.pessoaPadrao;
     const porPessoa = new Map();
-    for (const x of ativos) { const t = porPessoa.get(x.quem) || { n: 0, v: 0 }; t.n++; t.v += x.valor; porPessoa.set(x.quem, t); }
-    const semCat = ativos.filter((x) => x.quem === eu && !x.tipo).length;
-    const texto = [...porPessoa].map(([p, t]) => `${p}: ${t.n} · ${brl(t.v)}${p === eu ? (ativos.every((x) => x.quem !== eu || x.debito) ? ' (só mês)' : ' (mês + cartão)') : ' (só cartão)'}`).join(' | ') || 'Nada novo (tudo já estava lançado).';
-    if (!(await confirmar(`Lançar na fatura de ${nomeMes(r.destino)}?`, texto + (semCat ? ` · ${semCat} sem categoria` : ''), 'Confirmar e lançar'))) return;
+    // "completar" só acerta data/categoria de um gasto que já existe: não soma valor de novo
+    const novos = ativos.filter((x) => x.acao !== 'completar');
+    const completam = ativos.length - novos.length;
+    for (const x of novos) { const t = porPessoa.get(x.quem) || { n: 0, v: 0 }; t.n++; t.v += x.valor; porPessoa.set(x.quem, t); }
+    const semCat = novos.filter((x) => x.quem === eu && !x.tipo).length;
+    const texto = [...porPessoa].map(([p, t]) => `${p}: ${t.n} ${t.n === 1 ? 'novo' : 'novos'} · ${brl(t.v)}${p === eu ? (novos.every((x) => x.quem !== eu || x.debito) ? ' (só mês)' : ' (mês + cartão)') : ' (só cartão)'}`).join(' | ') || 'Nada novo para somar.';
+    if (!(await confirmar(`Lançar na fatura de ${nomeMes(r.destino)}?`, texto + (completam ? ` · ${completam} só ${completam === 1 ? 'completa' : 'completam'} um lançamento que já existe (não soma valor)` : '') + (semCat ? ` · ${semCat} sem categoria` : ''), 'Confirmar e lançar'))) return;
     const res = aplicar(d, r.destino, ativos);
     aprenderApelidos(d, marcados);
     for (const im of r.imagens) URL.revokeObjectURL(im.url);

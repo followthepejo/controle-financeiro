@@ -244,7 +244,23 @@ document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.matches?.('input[data-moeda]')) el.value = formatarDigitos(el.value);
 }, true); // captura: formata antes de a tela ler o campo
-document.addEventListener('focusin', (e) => { if (e.target.matches?.('input[data-moeda]')) setTimeout(() => e.target.select?.(), 0); });
+document.addEventListener('focusin', (e) => {
+  const el = e.target;
+  if (!el.matches?.('input[data-moeda]')) return;
+  el.dataset.valorInicial = el.value; el.dataset.mudou = '';
+  setTimeout(() => el.select?.(), 0);
+});
+// No iPhone (Safari), quando o código reformata o campo enquanto você digita, o aviso "change" às vezes
+// não acontece ao sair do campo e o valor novo não era gravado. Aqui, ao sair, se o valor mudou e o aviso
+// não veio, ele é disparado.
+document.addEventListener('change', (e) => { if (e.target.matches?.('input[data-moeda]')) e.target.dataset.mudou = '1'; }, true);
+document.addEventListener('focusout', (e) => {
+  const el = e.target;
+  if (!el.matches?.('input[data-moeda]') || el.dataset.valorInicial === undefined) return;
+  const mudou = el.value !== el.dataset.valorInicial && !el.dataset.mudou;
+  delete el.dataset.valorInicial;
+  if (mudou) el.dispatchEvent(new Event('change', { bubbles: true }));
+}, true);
 
 // ---------- atualização automática do app ----------
 // Ao abrir/voltar para o app ele procura versão nova; quando ela é instalada, recarrega sozinho

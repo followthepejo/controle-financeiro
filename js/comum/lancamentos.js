@@ -58,6 +58,10 @@ export function classificar(d, destino, itens) {
       // seu gasto, mas a compra já está no cartão como de outra pessoa: provavelmente não é seu
       const c = acharNoCartao(d, x, fatDe);
       if (c && c.quem !== x.quem) { x.acao = 'existe'; x.alvoDescricao = `no cartão como de ${c.quem}: ${c.descricao}`; }
+    } else if (x.acao === 'completar' && !x.tipo) {
+      // já está lançado: mostra a categoria que o gasto já tem (não precisa escolher de novo)
+      const g = mes.gastos.find((y) => y.id === x.alvo);
+      if (g && g.tipo) x.tipo = g.tipo;
     }
     const fat = faturaDaCompra(d, x.data);
     x.outraFatura = fat && fat !== destino && x.parcela === '1/1' && x.acao === 'novo' ? fat : null;

@@ -4,6 +4,7 @@ import { html, montar, cru, brl, nomeMes, dataBR, dataCurta, hojeISO, lerValor, 
 import { resumoMes, diasRestantes, periodoFatura, operacaoDe, lerParcela, ordenarPadraoGastos, grupoGasto, ehAssinaturaGasto, classeSaldo, classeGasto } from '../comum/calculos.js';
 import { cartaoDoGasto, garantirNoCartao } from '../comum/conciliar.js';
 import { seletorMes, I } from '../ui.js';
+import { blocoPagamento, ligarPagamento } from '../pagamento-fatura.js';
 
 const NOMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const v2 = (n) => (Number(n) || 0).toFixed(2).replace('.', ',');
@@ -63,6 +64,8 @@ export function render(est, raiz, ctx) {
       </table>
     </section>
 
+    ${blocoPagamento(est, mes.id)}
+
     <section class="cartao" id="quadros">
       <h3>Dívidas</h3>
       <table class="tabela-demo">
@@ -103,6 +106,7 @@ export function render(est, raiz, ctx) {
     </section>`);
 
   raiz.querySelectorAll('[data-mes]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.mes) { est.mesId = b.dataset.mes; ctx.redesenhar(); } }));
+  ligarPagamento(raiz, est, ctx);
 
   // campos dos quadros: grava ao sair do campo (ou Enter) e recalcula
   const gravar = (el) => {
@@ -122,7 +126,7 @@ export function render(est, raiz, ctx) {
   raiz.onchange = async (e) => {
     const el = e.target;
     if (el.id === 'cat-mes') { est.catMes = el.value; ctx.redesenhar(); return; }
-    if (el.id === 'busca-mes' || !el.matches('input')) return;
+    if (el.id === 'busca-mes' || !el.matches('input') || el.closest('.pag-form')) return;
     if (gravar(el)) { await ctx.salvar(); ctx.redesenhar(); }
   };
   raiz.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('#quadros input, .quadro-ref input')) { e.preventDefault(); e.target.blur(); } };

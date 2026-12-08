@@ -7,6 +7,7 @@ import { acharNoMes } from '../comum/conciliar.js';
 import { aplicar } from '../comum/lancamentos.js';
 import { assinaturaConhecida } from '../comum/assinaturas.js';
 import { seletorMes, barra, I } from '../ui.js';
+import { blocoPagamento, ligarPagamento } from '../pagamento-fatura.js';
 
 export function render(est, raiz, ctx) {
   const d = est.dados;
@@ -34,6 +35,7 @@ export function render(est, raiz, ctx) {
       <b class="grande">${brl(totalGeral)}</b>
       <small class="sutil">${itens.length} lançamentos · continua em ${nomeMes(somarMes(fat, 1))}: ${brl(proxima)}</small>
     </section>
+    ${blocoPagamento(est, fat)}
     <p class="sutil pequeno centro">Toque num lançamento para editar.</p>
     ${grupos.length ? grupos.map((g) => html`
       <section class="cartao pessoa ${est.abertos.has(g.p) ? 'aberto' : ''}">
@@ -54,6 +56,7 @@ export function render(est, raiz, ctx) {
     if (est.abertos.has(p)) est.abertos.delete(p); else est.abertos.add(p);
     ctx.redesenhar();
   }));
+  ligarPagamento(raiz, est, ctx);
   raiz.querySelectorAll('[data-editar]').forEach((li) => li.addEventListener('click', () => {
     const x = d.cartao.find((c) => c.id === li.dataset.editar);
     if (x) editar(est, ctx, x);

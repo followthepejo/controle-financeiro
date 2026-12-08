@@ -166,3 +166,13 @@ export function ordenarPadraoGastos(lista) {
 export const classeSaldo = (saldo) => (saldo < 600 ? 'saldo-baixo' : saldo < 1250 ? 'saldo-medio' : 'saldo-bom');
 // Cor do Total gasto — regra da planilha (linha "Total Gasto"): < 1200 verde · 1200 a 1599,99 amarelo · 1600 a 1999,99 laranja · 2000 ou mais vermelho
 export const classeGasto = (total) => (total < 1200 ? 'gasto-ok' : total < 1600 ? 'gasto-atencao' : total < 2000 ? 'gasto-alto' : 'gasto-estourou');
+
+// ---------- Pagamento da fatura do cartão ----------
+// Total da fatura = tudo do cartão (todas as pessoas, sem os ocultos) que cai nesta fatura.
+export function situacaoFatura(dados, mes) {
+  const total = dados.cartao.filter((c) => !c.oculto && faturaDaCompra(dados, c.data) === mes.id).reduce((s, c) => s + (Number(c.valor) || 0), 0);
+  const pagamentos = [...(mes.pagamentos || [])].sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+  const pago = pagamentos.reduce((s, p) => s + (Number(p.valor) || 0), 0);
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return { total: r2(total), pago: r2(pago), falta: r2(Math.max(0, total - pago)), sobra: r2(Math.max(0, pago - total)), quitada: total > 0 && pago >= total - 0.005, pagamentos };
+}

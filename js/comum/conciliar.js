@@ -27,6 +27,15 @@ function continuacao(p, q, pi, qi, lado) {
 
 // resultados: [{ lancamentos: [...com ordem], cortados: [...] }] na ordem dos prints
 export function juntarPrints(resultados) {
+  // Print do meio da lista (sem "Hoje/Ontem/11 NOV" no topo): as compras do começo dele são do mesmo dia
+  // em que o print anterior terminou. Sem print anterior com data, ficam sem data (você preenche).
+  let ultimaData = null;
+  for (const res of resultados) {
+    for (const l of [...(res.lancamentos || [])].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0))) {
+      if (!l.data && ultimaData) { l.data = ultimaData; l.dataHerdada = true; }
+      if (l.data) ultimaData = l.data;
+    }
+  }
   const porPrint = resultados.map((res) => {
     const vistos = new Map();
     const lista = [...(res.lancamentos || [])].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)).map((l) => {

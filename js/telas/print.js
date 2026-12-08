@@ -60,6 +60,8 @@ export function render(est, raiz, ctx) {
         <div class="item-topo"><label class="check"><input type="checkbox" data-c="marcado" ${x.marcado ? 'checked' : ''}><span></span></label>${situacao(x)}<b class="item-valor">${brl(x.valor)}</b></div>
         <input data-c="descricao" value="${x.descricao}" maxlength="120" aria-label="Descrição">
         ${x.nomeSalvo ? html`<small class="sutil">nome salvo · lido: ${x.lido}</small>` : ''}
+        ${!x.data ? html`<small class="aviso-texto">Sem data no print: preencha a data abaixo.</small>` : x.dataHerdada ? html`<small class="sutil">Data do print anterior: confira.</small>` : ''}
+        ${x.valorTotal ? html`<small class="sutil">Compra de ${brl(x.valorTotal)} em ${String(x.parcela).split('/')[1]}x: entra a parcela de ${brl(x.valor)}.</small>` : ''}
         <div class="tres">
           <input type="date" data-c="data" value="${x.data}" aria-label="Data">
           <input data-c="valor" value="${x.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}" inputmode="numeric" data-moeda aria-label="Valor">

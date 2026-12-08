@@ -20,7 +20,7 @@ export function prepararLidos(d, lidos, quem, mapa) {
     let tipoFinal = assin ? (cats.find((c) => norm(c.nome) === 'assinatura')?.nome || tipo) : tipo;
     if (l.debito && tipoFinal) tipoFinal = paraDebito(d, tipoFinal);
     return {
-      lido: l.descricao, nomeSalvo: nomeFinal !== l.descricao, catSalva: !!catSalva, data: l.data || '', descricao: nomeFinal, valor: l.tipo === 'estorno' ? -Math.abs(l.valor) : Math.abs(l.valor),
+      lido: l.descricao, nomeSalvo: nomeFinal !== l.descricao, catSalva: !!catSalva, data: l.data || '', dataHerdada: !!l.dataHerdada, ...(l.valorTotal ? { valorTotal: l.valorTotal } : {}), descricao: nomeFinal, valor: l.tipo === 'estorno' ? -Math.abs(l.valor) : Math.abs(l.valor),
       parcela: assin ? 'Fixo' : total > 1 ? `${atual}/${total}` : '1/1', tipo: tipoFinal, assinatura: !!assin, estorno: l.tipo === 'estorno',
       pagamento: l.tipo === 'pagamento' || l.tipo === 'entrada', marcado: true, quem, acao: null,
       ...(l.debito ? { debito: true, meio: l.meio || 'Débito' } : {}),

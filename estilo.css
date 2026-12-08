@@ -48,6 +48,7 @@ svg { flex: none; }
 .btn.perigo { color: var(--neg); border-color: rgba(248, 113, 113, .35); background: transparent; }
 .btn.link { background: none; border: none; color: var(--acento2); min-height: 36px; padding: 0 6px; }
 .btn.grande { width: 100%; min-height: 54px; font-size: 1.05rem; }
+.btn.largo { width: 100%; margin: 4px 0 10px; }
 .btn:disabled { opacity: .5; }
 .icone-btn { border: none; background: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: var(--sutil); }
 .icone-btn:disabled { opacity: .25; }

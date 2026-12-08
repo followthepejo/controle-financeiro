@@ -1,8 +1,8 @@
 // Mês (igual à aba Mês do PC): referência do fechamento, Dívidas (tetos), Demonstrativos (receitas) e os gastos do mês.
 // Tocar num gasto abre a edição; o mesmo lançamento no cartão acompanha.
-import { html, montar, cru, brl, nomeMes, dataBR, dataCurta, hojeISO, lerValor, avisar, confirmar, norm } from '../comum/util.js';
-import { resumoMes, diasRestantes, periodoFatura, operacaoDe, opGasto, lerParcela, ordenarPadraoGastos, grupoGasto, ehAssinaturaGasto, classeSaldo, classeGasto } from '../comum/calculos.js';
-import { cartaoDoGasto, garantirNoCartao } from '../comum/conciliar.js';
+import { html, montar, cru, brl, nomeMes, dataBR, dataCurta, hojeISO, lerValor, avisar, confirmar, norm, somarMes } from '../comum/util.js';
+import { resumoMes, diasRestantes, periodoFatura, operacaoDe, opGasto, lerParcela, ordenarPadraoGastos, grupoGasto, ehAssinaturaGasto, classeSaldo, classeGasto, criarProximoMes } from '../comum/calculos.js';
+import { cartaoDoGasto, garantirNoCartao, mesAlvo } from '../comum/conciliar.js';
 import { seletorMes, I } from '../ui.js';
 import { blocoPagamento, ligarPagamento } from '../pagamento-fatura.js';
 
@@ -13,7 +13,17 @@ export function render(est, raiz, ctx) {
   const d = est.dados;
   const ids = d.meses.map((m) => m.id);
   const mes = d.meses.find((m) => m.id === est.mesId);
-  if (!mes) { montar(raiz, html`<section class="vazio"><h2>Nenhum mês ainda</h2><p class="sutil">Os meses criados no PC aparecem aqui.</p></section>`); return; }
+  if (!mes) {
+    montar(raiz, html`<section class="vazio"><h2>Nenhum mês ainda</h2><p class="sutil">Os meses criados no PC aparecem aqui.</p><button class="btn primario" data-acao="criar-atual">${I.calendario} Criar ${nomeMes(hojeISO().slice(0, 7))}</button></section>`);
+    raiz.querySelector('[data-acao=criar-atual]').onclick = async () => {
+      const { mes: novo } = mesAlvo(d, hojeISO().slice(0, 7));
+      d.meses.push(novo); d.meses.sort((a, b) => a.id.localeCompare(b.id));
+      est.mesId = novo.id; await ctx.salvar(); avisar(`${nomeMes(novo.id)} criado.`); ctx.redesenhar();
+    };
+    return;
+  }
+  const proximoId = somarMes(mes.id, 1);
+  const existeProximo = ids.includes(proximoId);
   const rec = mes.receitas;
   rec.descontos = rec.descontos || []; rec.outras = rec.outras || [];
   mes.tetos = mes.tetos || {};
@@ -54,6 +64,7 @@ export function render(est, raiz, ctx) {
   montar(raiz, html`
     ${seletorMes(ids, mes.id)}
     <p class="sutil pequeno centro">Compras de ${dataBR(per.inicio)} a ${dataBR(per.ultimoDia)} · fecha em ${dataBR(per.fim)}</p>
+    ${!existeProximo ? html`<button class="btn largo" data-acao="proximo">${I.calendario} Criar ${nomeMes(proximoId)}</button>` : ''}
 
     <section class="cartao quadro-ref">
       <table class="tabela-ref">
@@ -134,6 +145,19 @@ export function render(est, raiz, ctx) {
   const busca = raiz.querySelector('#busca-mes');
   let espera;
   busca.addEventListener('input', () => { est.buscaMes = busca.value; clearTimeout(espera); espera = setTimeout(() => { ctx.redesenhar(); const b = document.querySelector('#busca-mes'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }, 300); });
+  // Criar próximo mês (mesma regra do PC e da macro): leva os fixos e as parcelas avançadas em 1
+  const criarProximo = async () => {
+    if (d.meses.some((m) => m.id === proximoId)) { est.mesId = proximoId; ctx.redesenhar(); return; }
+    const { erros, mes: novo } = criarProximoMes(mes);
+    if (erros.length) return avisar('Corrija antes: ' + erros.slice(0, 3).join('; '), 'erro');
+    const fixos = novo.gastos.filter((g) => /^fixo$/i.test(g.parcela)).length;
+    if (!(await confirmar(`Criar ${nomeMes(novo.id)}?`, `Vou levar ${fixos} gastos fixos e ${novo.gastos.length - fixos} parcelas (avançadas em 1). As compras à vista ficam só em ${nomeMes(mes.id)}.`, 'Criar mês'))) return;
+    d.meses.push(novo);
+    d.meses.sort((a, b) => a.id.localeCompare(b.id));
+    for (const g of novo.gastos) garantirNoCartao(d, novo, g);
+    est.mesId = novo.id;
+    await ctx.salvar(); avisar(`${nomeMes(novo.id)} criado.`); ctx.redesenhar();
+  };
   raiz.onclick = async (e) => {
     const b = e.target.closest('[data-desc-x],[data-out-x],[data-acao]');
     if (b) {
@@ -141,6 +165,7 @@ export function render(est, raiz, ctx) {
       else if (b.dataset.outX !== undefined) rec.outras.splice(Number(b.dataset.outX), 1);
       else if (b.dataset.acao === 'add-desconto') rec.descontos.push({ descricao: 'Desconto', valor: 0 });
       else if (b.dataset.acao === 'add-receita') rec.outras.push({ descricao: 'Nova receita', valor: 0 });
+      else if (b.dataset.acao === 'proximo') { await criarProximo(); return; }
       else return;
       await ctx.salvar(); ctx.redesenhar(); return;
     }

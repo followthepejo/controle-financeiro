@@ -4,7 +4,7 @@
 import { novoId, norm } from './util.js';
 import { mesAlvo, conciliar, existeNoCartao, acharNoCartao, chaveNome, garantirNoCartao, cartaoDoGasto } from './conciliar.js';
 import { assinaturaConhecida } from './assinaturas.js';
-import { sugerirCategoria, operacaoDe, faturaDaCompra } from './calculos.js';
+import { sugerirCategoria, operacaoDe, opGasto, opPadrao, faturaDaCompra } from './calculos.js';
 
 // Resultado da leitura do print -> itens para conferência (com nomes e categorias que você já usou)
 export function prepararLidos(d, lidos, quem, mapa) {
@@ -18,7 +18,7 @@ export function prepararLidos(d, lidos, quem, mapa) {
     const assin = assinaturaConhecida(d, ap && !ap.conflito && ap.nome ? ap.nome : l.descricao, l.valor) || assinaturaConhecida(d, l.descricao, l.valor);
     const nomeFinal = ap && !ap.conflito && ap.nome ? ap.nome : l.descricao;
     let tipoFinal = assin ? (cats.find((c) => norm(c.nome) === 'assinatura')?.nome || tipo) : tipo;
-    if (l.debito && tipoFinal) tipoFinal = paraDebito(d, tipoFinal);
+    if (l.debito && tipoFinal && !d.config.categoriasUnificadas) tipoFinal = paraDebito(d, tipoFinal); // (só nas categorias antigas "C"/"D")
     return {
       lido: l.descricao, nomeSalvo: nomeFinal !== l.descricao, catSalva: !!catSalva, data: l.data || '', dataHerdada: !!l.dataHerdada, ...(l.valorTotal ? { valorTotal: l.valorTotal } : {}), descricao: nomeFinal, valor: l.tipo === 'estorno' ? -Math.abs(l.valor) : Math.abs(l.valor),
       parcela: assin ? 'Fixo' : total > 1 ? `${atual}/${total}` : '1/1', tipo: tipoFinal, assinatura: !!assin, estorno: l.tipo === 'estorno',
@@ -29,6 +29,13 @@ export function prepararLidos(d, lidos, quem, mapa) {
 }
 
 // Gasto pago no débito/Pix: usa a versão "débito" da categoria (LancheC -> LancheD), se existir; senão deixa para você escolher
+// Crédito ou Débito de um item a lançar: o escolhido (Lançar); do print/OFX da conta = Débito; do cartão = Crédito
+export function opItem(d, x) {
+  if (x.op === 'Crédito' || x.op === 'Débito') return x.op;
+  if (x.debito) return 'Débito';
+  return x.origem === 'manual' || x.origem === 'celular' ? opPadrao(d, x.tipo) : 'Crédito';
+}
+
 export function paraDebito(d, tipo) {
   if (operacaoDe(d, tipo) === 'Débito') return tipo;
   const alt = d.categorias.find((c) => c.operacao === 'Débito' && (c.nome === tipo.replace(/C$/, 'D') || norm(c.nome) === norm(tipo.replace(/C$/, '')) + 'd'));
@@ -73,16 +80,16 @@ export function aplicar(d, destino, ativos, { noCartao: levarAoCartao = true } =
         if (!g) continue;
         if (!g.data && x.data) g.data = x.data; if (!g.tipo && x.tipo) g.tipo = x.tipo; if (!g.parcela && x.parcela) g.parcela = x.parcela; if (x.completa.includes('valor')) g.valor = x.valor; completados++;
         // no cartão vale o lançamento JÁ LIGADO a esse gasto (ex.: "Apple.Com/Bill" completa o "Capcut Pro": não cria outro)
-        if (!levarAoCartao || x.debito || operacaoDe(d, g.tipo) === 'Débito') continue;
+        if (!levarAoCartao || x.debito || opGasto(d, g) === 'Débito') continue;
         const c = cartaoDoGasto(d, mes, g);
         if (c) { if (x.data && c.data !== x.data) c.data = x.data; if (x.completa.includes('valor')) c.valor = x.valor; }
         else if (garantirNoCartao(d, mes, g)) noCartao++;
         continue;
       } else {
-        mes.gastos.push({ id: novoId(), data: x.data, descricao: x.descricao, valor: x.valor, parcela: x.parcela, tipo: x.tipo, origem: x.origem || 'print' });
+        mes.gastos.push({ id: novoId(), data: x.data, descricao: x.descricao, valor: x.valor, parcela: x.parcela, tipo: x.tipo, op: opItem(d, x), origem: x.origem || 'print' });
         novos++;
       }
-      if (!levarAoCartao || x.debito || operacaoDe(d, x.tipo) === 'Débito') continue; // débito/Pix não é cartão
+      if (!levarAoCartao || opItem(d, x) === 'Débito') continue; // débito/Pix não é cartão
     }
     if (!existeNoCartao(d, x, x.quem, fatDe)) {
       d.cartao.push({ id: novoId(), data: x.data, quem: x.quem, descricao: x.descricao, valor: x.valor, pgto: 0, parcelas: x.parcela, ...(x.tipo ? { tipo: x.tipo } : {}) });

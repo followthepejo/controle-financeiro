@@ -1,13 +1,13 @@
 // Lançar um gasto na rua. Mesmas regras do PC: seu gasto vai para o mês (e para o cartão, se for crédito);
 // gasto de outra pessoa vai só para o cartão. Nada é duplicado.
 import { html, montar, $, brl, nomeMes, lerValor, avisar, confirmar, hojeISO, norm } from '../comum/util.js';
-import { faturaDaCompra, operacaoDe, mapaAprendido, sugerirCategoria } from '../comum/calculos.js';
+import { faturaDaCompra, opPadrao, mapaAprendido, sugerirCategoria } from '../comum/calculos.js';
 import { chaveNome } from '../comum/conciliar.js';
 import { assinaturaConhecida } from '../comum/assinaturas.js';
 import { classificar, aplicar } from '../comum/lancamentos.js';
 import { I } from '../ui.js';
 
-const novoForm = (d, antigo) => ({ valor: '', descricao: '', data: antigo?.data || hojeISO(), tipo: '', parcelas: '1', quem: antigo?.quem || d.config.pessoaPadrao, catManual: false });
+const novoForm = (d, antigo) => ({ valor: '', descricao: '', data: antigo?.data || hojeISO(), tipo: '', parcelas: '1', quem: antigo?.quem || d.config.pessoaPadrao, catManual: false, op: 'Crédito', opManual: false });
 
 export function render(est, raiz, ctx) {
   const d = est.dados;
@@ -30,7 +30,9 @@ export function render(est, raiz, ctx) {
           <option value="fixo" ${f.parcelas === 'fixo' ? 'selected' : ''}>Assinatura (todo mês)</option>
         </select></label>
       </div>
-      <label>Categoria<select id="tipo"><option value="">— escolha —</option>${cats.map((c) => html`<option value="${c.nome}" ${c.nome === f.tipo ? 'selected' : ''}>${c.nome}${c.operacao === 'Débito' ? ' (débito)' : ''}</option>`)}</select></label>
+      <label>Categoria<select id="tipo"><option value="">— escolha —</option>${cats.map((c) => html`<option value="${c.nome}" ${c.nome === f.tipo ? 'selected' : ''}>${c.nome}</option>`)}</select></label>
+      <div class="rotulo">Pagou como</div>
+      <div class="chips" id="op">${['Crédito', 'Débito'].map((o) => html`<button type="button" class="chip ${o === f.op ? 'ativo' : ''}" data-op="${o}">${o === 'Crédito' ? 'Crédito (cartão)' : 'Débito / Pix'}</button>`)}</div>
       <div class="rotulo">De quem é</div>
       <div class="chips" id="quem">${d.config.pessoas.map((p) => html`<button type="button" class="chip ${p === f.quem ? 'ativo' : ''}" data-p="${p}">${p}</button>`)}</div>
       <p class="info-destino" id="destino-info"></p>
@@ -41,7 +43,7 @@ export function render(est, raiz, ctx) {
   const destinoDe = () => faturaDaCompra(d, f.data) || faturaDaCompra(d, hojeISO());
   function info() {
     const eu = f.quem === d.config.pessoaPadrao;
-    const debito = f.tipo && operacaoDe(d, f.tipo) === 'Débito';
+    const debito = f.op === 'Débito';
     const n = f.parcelas === 'fixo' ? 0 : Number(f.parcelas);
     const v = lerValor(f.valor);
     const onde = eu ? (debito ? 'no seu mês (débito)' : 'no seu mês e no cartão') : `só no cartão (de ${f.quem})`;
@@ -49,32 +51,41 @@ export function render(est, raiz, ctx) {
     $('#valor').closest('label').querySelector('span').textContent = n > 1 ? 'R$/parcela' : 'R$';
   }
   info();
+  // crédito/débito: a categoria sugere o de costume, até você escolher
+  function marcarOp() { raiz.querySelectorAll('#op .chip').forEach((x) => x.classList.toggle('ativo', x.dataset.op === f.op)); }
+  function sugerirOp() { if (!f.opManual && f.tipo) { f.op = opPadrao(d, f.tipo) === 'Débito' ? 'Débito' : 'Crédito'; marcarOp(); } }
 
   function sugerir() {
+    const assin = f.descricao ? assinaturaConhecida(d, f.descricao, f.valor.trim() && !f.valorAuto && Number.isFinite(lerValor(f.valor)) ? lerValor(f.valor) : null) : null;
+    // o que foi preenchido sozinho por ser assinatura volta ao normal se o nome deixou de ser de assinatura
+    if (!assin && f.parcAuto) { f.parcelas = '1'; $('#parcelas').value = '1'; f.parcAuto = false; if (f.valorAuto) { f.valor = ''; $('#valor').value = ''; f.valorAuto = false; } }
     if (f.catManual || !f.descricao) return;
     const ap = (d.apelidos || {})[chaveNome(f.descricao)];
-    const assin = assinaturaConhecida(d, f.descricao, f.valor.trim() && Number.isFinite(lerValor(f.valor)) ? lerValor(f.valor) : null);
     let tipo = '';
     if (assin) {
       tipo = cats.find((c) => norm(c.nome) === 'assinatura')?.nome || '';
-      f.parcelas = 'fixo'; $('#parcelas').value = 'fixo';
-      if (!f.valor && assin.valor) { f.valor = assin.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); $('#valor').value = f.valor; }
+      if (f.parcelas !== 'fixo') { f.parcelas = 'fixo'; $('#parcelas').value = 'fixo'; f.parcAuto = true; }
+      if (!f.valor && assin.valor) { f.valor = assin.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); $('#valor').value = f.valor; f.valorAuto = true; }
     } else if (ap && ap.tipo && !ap.catConflito) tipo = ap.tipo;
     else { mapa = mapa || mapaAprendido(d); tipo = sugerirCategoria(d, mapa, f.descricao); }
-    if (tipo && cats.some((c) => c.nome === tipo)) { f.tipo = tipo; $('#tipo').value = tipo; }
+    if (tipo && cats.some((c) => c.nome === tipo)) { f.tipo = tipo; $('#tipo').value = tipo; sugerirOp(); }
   }
 
-  $('#valor').addEventListener('input', (e) => { f.valor = e.target.value.replace(/[^\d,.]/g, ''); info(); });
+  $('#valor').addEventListener('input', (e) => { f.valor = e.target.value.replace(/[^\d,.]/g, ''); f.valorAuto = false; info(); }); // você digitou: não é mais automático
   $('#descricao').addEventListener('input', (e) => { f.descricao = e.target.value; });
   $('#descricao').addEventListener('change', () => { sugerir(); info(); });
   $('#data').addEventListener('change', (e) => { f.data = e.target.value || hojeISO(); info(); });
-  $('#parcelas').addEventListener('change', (e) => { f.parcelas = e.target.value; info(); });
-  $('#tipo').addEventListener('change', (e) => { f.tipo = e.target.value; f.catManual = true; info(); });
+  $('#parcelas').addEventListener('change', (e) => { f.parcelas = e.target.value; f.parcAuto = false; info(); });
+  $('#tipo').addEventListener('change', (e) => { f.tipo = e.target.value; f.catManual = true; sugerirOp(); info(); });
+  $('#op').addEventListener('click', (e) => { const b = e.target.closest('[data-op]'); if (!b) return; f.op = b.dataset.op; f.opManual = true; marcarOp(); info(); });
   $('#quem').addEventListener('click', (e) => {
     const b = e.target.closest('[data-p]'); if (!b) return;
     f.quem = b.dataset.p;
     raiz.querySelectorAll('#quem .chip').forEach((x) => x.classList.toggle('ativo', x === b));
     info();
+  // crédito/débito: a categoria sugere o de costume, até você escolher
+  function marcarOp() { raiz.querySelectorAll('#op .chip').forEach((x) => x.classList.toggle('ativo', x.dataset.op === f.op)); }
+  function sugerirOp() { if (!f.opManual && f.tipo) { f.op = opPadrao(d, f.tipo) === 'Débito' ? 'Débito' : 'Crédito'; marcarOp(); } }
   });
   $('#valor').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#descricao').focus(); } });
 
@@ -87,7 +98,7 @@ export function render(est, raiz, ctx) {
     if (!descricao) return avisar('Digite a descrição.', 'erro');
     if (!f.tipo && f.quem === d.config.pessoaPadrao && !(await confirmar('Sem categoria?', 'Este gasto vai sem categoria (conta como crédito). Você pode escolher depois no PC.', 'Lançar assim'))) return;
     const n = f.parcelas === 'fixo' ? 0 : Number(f.parcelas);
-    const x = { data: f.data, descricao, valor, parcela: f.parcelas === 'fixo' ? 'Fixo' : n > 1 ? `1/${n}` : '1/1', tipo: f.tipo, quem: f.quem, marcado: true, origem: 'celular', acao: null };
+    const x = { data: f.data, descricao, valor, parcela: f.parcelas === 'fixo' ? 'Fixo' : n > 1 ? `1/${n}` : '1/1', tipo: f.tipo, op: f.op, quem: f.quem, marcado: true, origem: 'celular', acao: null };
     const destino = destinoDe();
     classificar(d, destino, [x]);
     let forcar = false;
@@ -103,8 +114,8 @@ export function render(est, raiz, ctx) {
       mes = aplicar(d, destino, []).mes; // garante que o mês existe
       const id = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
       const eu = x.quem === d.config.pessoaPadrao;
-      if (eu) mes.gastos.push({ id: id(), data: x.data, descricao, valor, parcela: x.parcela, tipo: x.tipo, origem: 'celular' });
-      if (!eu || operacaoDe(d, x.tipo) !== 'Débito') d.cartao.push({ id: id(), data: x.data, quem: x.quem, descricao, valor, pgto: 0, parcelas: x.parcela, ...(x.tipo ? { tipo: x.tipo } : {}) });
+      if (eu) mes.gastos.push({ id: id(), data: x.data, descricao, valor, parcela: x.parcela, tipo: x.tipo, op: x.op, origem: 'celular' });
+      if (!eu || x.op !== 'Débito') d.cartao.push({ id: id(), data: x.data, quem: x.quem, descricao, valor, pgto: 0, parcelas: x.parcela, ...(x.tipo ? { tipo: x.tipo } : {}) });
     } else mes = aplicar(d, destino, [x]).mes;
     const novosM = d.meses.flatMap((m) => m.gastos.filter((g) => !antesM.has(g.id)).map((g) => ({ mes: m.id, id: g.id })));
     const novosC = d.cartao.filter((c) => !antesC.has(c.id)).map((c) => c.id);

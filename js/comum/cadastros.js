@@ -68,3 +68,55 @@ export function removerPessoa(d, nome) {
   if (d.config.pessoas.length <= 1) throw new Error('Precisa ficar pelo menos uma pessoa.');
   d.config.pessoas = d.config.pessoas.filter((p) => p !== nome);
 }
+
+// ---------- Juntar as categorias "C"/"D" (uma vez só) ----------
+// Na planilha era preciso uma categoria para crédito e outra para débito (LancheC / LancheD). No app cada gasto
+// guarda se foi Crédito ou Débito, então as duas viram uma só (Lanche). Antes de renomear, cada gasto antigo
+// recebe o crédito/débito que valia pela categoria dele — os totais do histórico não mudam.
+const JUNTAR_NOMES = { 'comida date': 'Date', 'datec': 'Date', 'estacionamento trab': 'Estacionamento', 'escacionamento trab': 'Estacionamento', 'deus c': 'Deus', 'jogos pc cr': 'Jogos PC' };
+export function nomeUnificado(nome) {
+  const n = String(nome || '').trim();
+  const fixo = JUNTAR_NOMES[n.toLowerCase()];
+  if (fixo) return fixo;
+  const m = n.match(/^(.*[a-zà-ú])([CD])$/); // "LancheC" → "Lanche", "Comida TrabD" → "Comida Trab"
+  return m ? m[1].trim() : n;
+}
+export function unificarCategorias(d, operacaoDe) {
+  if (d.config.categoriasUnificadas) return null;
+  const opDe = (tipo) => operacaoDe(d, tipo);
+  // 1) todo gasto guarda o crédito/débito de hoje
+  let marcados = 0;
+  for (const m of d.meses) for (const g of m.gastos) if (g.op !== 'Crédito' && g.op !== 'Débito') { g.op = opDe(g.tipo); marcados++; }
+  // 2) novas categorias: padrão = o tipo mais usado entre as que foram juntadas
+  const uso = new Map();
+  for (const m of d.meses) for (const g of m.gastos) if (g.tipo) { const k = `${g.tipo}|${g.op}`; uso.set(k, (uso.get(k) || 0) + 1); }
+  const grupos = new Map(); // nomeNovo -> { de: [nomes antigos], credito, debito }
+  for (const c of d.categorias) {
+    const novo = nomeUnificado(c.nome);
+    const chave = novo.toLowerCase();
+    const gr = grupos.get(chave) || { nome: novo, de: [], credito: 0, debito: 0, opAntiga: null };
+    gr.de.push(c.nome);
+    gr.credito += uso.get(`${c.nome}|Crédito`) || 0; gr.debito += uso.get(`${c.nome}|Débito`) || 0;
+    if (c.nome.toLowerCase() === chave) gr.opAntiga = c.operacao; // a que já tinha o nome final
+    grupos.set(chave, gr);
+  }
+  const renomear = new Map();
+  const novas = [];
+  for (const gr of grupos.values()) {
+    for (const antigo of gr.de) renomear.set(antigo, gr.nome);
+    const op = gr.credito || gr.debito ? (gr.debito > gr.credito ? 'Débito' : 'Crédito') : (gr.opAntiga === '-' ? '-' : gr.opAntiga || 'Crédito');
+    novas.push({ nome: gr.nome, operacao: op });
+  }
+  // 3) renomeia em tudo: meses, cartão, nomes aprendidos
+  const ren = (t) => (t && renomear.has(t) ? renomear.get(t) : t);
+  for (const m of d.meses) for (const g of m.gastos) g.tipo = ren(g.tipo);
+  for (const c of d.cartao) if (c.tipo) c.tipo = ren(c.tipo);
+  for (const ap of Object.values(d.apelidos || {})) {
+    if (ap.tipo) ap.tipo = ren(ap.tipo);
+    if (Array.isArray(ap.tipos)) ap.tipos = [...new Set(ap.tipos.map(ren))];
+    if (ap.tipos && ap.tipos.length <= 1) ap.catConflito = false; // eram só C/D da mesma coisa
+  }
+  d.categorias = novas.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  d.config.categoriasUnificadas = true;
+  return { juntadas: [...grupos.values()].filter((g) => g.de.length > 1 || g.de[0] !== g.nome).map((g) => ({ de: g.de, para: g.nome })), marcados };
+}

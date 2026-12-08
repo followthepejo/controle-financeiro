@@ -9,6 +9,14 @@ export function operacaoDe(dados, tipo) {
   return /[a-zà-ú]D$/.test(tipo || '') ? 'Débito' : 'Crédito';
 }
 
+// Crédito ou Débito de UM gasto: o que foi marcado nele; gasto antigo sem marca segue a categoria
+export function opGasto(dados, g) {
+  if (g && (g.op === 'Crédito' || g.op === 'Débito')) return g.op;
+  return operacaoDe(dados, g ? g.tipo : '');
+}
+// Padrão sugerido ao lançar com essa categoria (o gasto pode trocar)
+export const opPadrao = (dados, tipo) => (tipo ? operacaoDe(dados, tipo) : 'Crédito');
+
 export function resumoMes(dados, mes) {
   const r = mes.receitas;
   const descontos = r.descontos.reduce((s, d) => s + d.valor, 0);
@@ -20,9 +28,9 @@ export function resumoMes(dados, mes) {
   const porCat = new Map();
   for (const g of mes.gastos) {
     if (g.oculto) continue; // oculto não pesa
-    const op = operacaoDe(dados, g.tipo);
+    const op = opGasto(dados, g);
     if (op === 'Débito') debito += g.valor; else credito += g.valor;
-    const k = g.tipo || 'Sem categoria';
+    const k = `${op}|${g.tipo || 'Sem categoria'}`; // a mesma categoria pode ter gastos no crédito e no débito
     porCat.set(k, (porCat.get(k) || 0) + g.valor);
     const p = (g.parcela || '').trim();
     if (/^fixo$/i.test(p)) assinaturas += g.valor;
@@ -30,7 +38,7 @@ export function resumoMes(dados, mes) {
     else parcelados += g.valor;
   }
   const gasto = credito + debito;
-  const categorias = [...porCat.entries()].map(([nome, valor]) => ({ nome, valor, operacao: operacaoDe(dados, nome) })).sort((a, b) => b.valor - a.valor);
+  const categorias = [...porCat.entries()].map(([k, valor]) => { const i = k.indexOf('|'); return { nome: k.slice(i + 1), valor, operacao: k.slice(0, i) }; }).sort((a, b) => b.valor - a.valor);
   return {
     liquido, descontos, outras, salarioTotal, ganho, credito, debito, gasto, saldo: ganho - gasto,
     tetoCredito: mes.tetos.credito, tetoDebito: mes.tetos.debito,

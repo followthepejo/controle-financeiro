@@ -1,7 +1,7 @@
 // Mês (igual à aba Mês do PC): referência do fechamento, Dívidas (tetos), Demonstrativos (receitas) e os gastos do mês.
 // Tocar num gasto abre a edição; o mesmo lançamento no cartão acompanha.
 import { html, montar, cru, brl, nomeMes, dataBR, dataCurta, hojeISO, lerValor, avisar, confirmar, norm } from '../comum/util.js';
-import { resumoMes, diasRestantes, periodoFatura, operacaoDe, lerParcela, ordenarPadraoGastos, grupoGasto, ehAssinaturaGasto, classeSaldo, classeGasto } from '../comum/calculos.js';
+import { resumoMes, diasRestantes, periodoFatura, operacaoDe, opGasto, lerParcela, ordenarPadraoGastos, grupoGasto, ehAssinaturaGasto, classeSaldo, classeGasto } from '../comum/calculos.js';
 import { cartaoDoGasto, garantirNoCartao } from '../comum/conciliar.js';
 import { seletorMes, I } from '../ui.js';
 import { blocoPagamento, ligarPagamento } from '../pagamento-fatura.js';
@@ -31,7 +31,7 @@ export function render(est, raiz, ctx) {
   if (ordem.campo) {
     const chave = {
       data: (g) => g.data || '9999', descricao: (g) => norm(g.descricao), valor: (g) => g.valor, tipo: (g) => norm(g.tipo || '~'),
-      local: (g) => (g.tipo ? operacaoDe(d, g.tipo) : '~'),
+      local: (g) => opGasto(d, g),
       parcela: (g) => { if (/^fixo$/i.test(g.parcela || '')) return -1; const p = lerParcela(g.parcela); return p ? p.total - p.atual + p.total / 1000 : 0; },
     }[ordem.campo];
     gastos = [...gastos].sort((a, b) => { const va = chave(a); const vb = chave(b); return (va < vb ? -1 : va > vb ? 1 : 0) * ordem.dir || (a.data || '').localeCompare(b.data || ''); });
@@ -43,7 +43,7 @@ export function render(est, raiz, ctx) {
     const grupo = grupoGasto(g);
     const sep = !ordem.campo && grupo !== grupoAnt ? html`<li class="grupo-sep">${TITULOS[grupo]}</li>` : '';
     grupoAnt = grupo;
-    const op = g.tipo ? operacaoDe(d, g.tipo) : 'Crédito';
+    const op = opGasto(d, g);
     return html`${sep}<li class="linha-gasto ${g.oculto ? 'oculto' : ''} ${ehAssinaturaGasto(g) ? 'assin' : ''}" data-editar="${g.id}">
       <div class="lg-principal"><b class="lg-desc">${g.descricao}</b><b class="lg-valor">${brl(g.valor)}</b></div>
       <div class="lg-detalhes"><span>${g.data ? dataBR(g.data).slice(0, 5) : 'sem data'}</span><span class="chip-p">${g.parcela || '1/1'}</span><span>${g.tipo || '—'}</span><span class="etiqueta ${op === 'Débito' ? 'deb' : 'cred'}">${op}</span>
@@ -183,6 +183,7 @@ function editarGasto(est, ctx, mes, g) {
     <div class="duas"><label>Data<input name="data" type="date" value="${g.data || ''}"></label><label>Valor<input name="valor" inputmode="numeric" data-moeda value="${v2(g.valor)}" required></label></div>
     <div class="duas"><label>Parcela<input name="parcela" value="${g.parcela || '1/1'}" maxlength="10" placeholder="1/1 ou Fixo"></label>
       <label>Categoria<select name="tipo"><option value="">— sem categoria —</option>${cats.map((c) => html`<option value="${c.nome}" ${c.nome === g.tipo ? 'selected' : ''}>${c.nome}</option>`)}</select></label></div>
+    <label>Pagou como<select name="op">${['Crédito', 'Débito'].map((o) => html`<option value="${o}" ${o === opGasto(d, g) ? 'selected' : ''}>${o === 'Crédito' ? 'Crédito (cartão)' : 'Débito / Pix'}</option>`)}</select></label>
     <label class="linha-check"><input type="checkbox" name="oculto" ${g.oculto ? 'checked' : ''}> Ocultar (fica apagadinho e não soma)</label>
     <div class="acoes"><button type="button" class="btn" data-r="cancelar">Cancelar</button><button type="submit" class="btn primario">${I.check} Salvar</button></div>
     <button type="button" class="btn perigo" data-r="apagar">${I.lixo} Apagar gasto</button>
@@ -198,9 +199,9 @@ function editarGasto(est, ctx, mes, g) {
     if (!Number.isFinite(valor)) return avisar('Valor inválido.', 'erro');
     if (!/^fixo$/i.test(parcela) && !lerParcela(parcela)) return avisar('Parcela deve ser "Fixo" ou no formato 1/3.', 'erro');
     if (!f.descricao.value.trim()) return avisar('Preencha o nome.', 'erro');
-    Object.assign(g, { descricao: f.descricao.value.trim(), data: f.data.value, valor, parcela, tipo: f.tipo.value, oculto: f.oculto.checked });
+    Object.assign(g, { descricao: f.descricao.value.trim(), data: f.data.value, valor, parcela, tipo: f.tipo.value, op: f.op.value, oculto: f.oculto.checked });
     let msg = 'Gasto atualizado.';
-    if (noCartao && operacaoDe(d, g.tipo) === 'Débito') { d.cartao = d.cartao.filter((c) => c !== noCartao); msg = 'Atualizado. Como agora é débito, saiu do cartão.'; }
+    if (noCartao && opGasto(d, g) === 'Débito') { d.cartao = d.cartao.filter((c) => c !== noCartao); msg = 'Atualizado. Como agora é débito, saiu do cartão.'; }
     else if (noCartao) { Object.assign(noCartao, { descricao: g.descricao, valor: g.valor, parcelas: g.parcela, oculto: !!g.oculto }); if (g.data) noCartao.data = g.data; if (g.tipo) noCartao.tipo = g.tipo; msg = 'Atualizado no mês e no cartão.'; }
     else if (garantirNoCartao(d, mes, g)) msg = 'Atualizado. Como é crédito, entrou no cartão também.';
     fechar();

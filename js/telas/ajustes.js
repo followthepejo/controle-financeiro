@@ -5,7 +5,7 @@ import * as cofre from '../cofre-local.js';
 import { abrirTema, aplicarTema, aparenciaEfetiva, lerAparencia } from '../tema.js';
 import { I } from '../ui.js';
 
-const OPS = [['Crédito', 'Crédito'], ['Débito', 'Débito'], ['-', 'Fora do cartão']];
+const OPS = [['Crédito', 'Padrão: crédito'], ['Débito', 'Padrão: débito'], ['-', 'Fora do cartão']];
 
 export function render(est, raiz, ctx) {
   const d = est.dados;
@@ -43,7 +43,7 @@ export function render(est, raiz, ctx) {
         <select data-c="op" aria-label="Operação">${OPS.map(([v, r]) => html`<option value="${v}" ${v === c.operacao ? 'selected' : ''}>${r}</option>`)}</select>
         <small class="sutil">${usoCategoria(d, c.nome)}</small>
         <button class="icone-btn pequeno" data-tirar-cat aria-label="Apagar">${I.lixo}</button></li>`)}</ul>
-      <p class="sutil pequeno">O número é quantos lançamentos usam a categoria. Renomear atualiza todos (mês e cartão).</p>
+      <p class="sutil pequeno">O número é quantos lançamentos usam a categoria. O padrão só sugere crédito ou débito ao lançar; cada gasto guarda o seu. Renomear atualiza todos (mês e cartão).</p>
     </section>
     <section class="cartao">
       <h3>PIN deste celular</h3>

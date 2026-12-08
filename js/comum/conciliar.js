@@ -2,7 +2,7 @@
 // Junta vários prints, descobre compras cortadas que não apareceram inteiras em nenhum print
 // e confere cada compra lida com o que já existe no mês (para completar sem duplicar).
 import { norm, brl, dataBR, somarMes } from './util.js';
-import { criarProximoMes, fechamentoDe, operacaoDe, periodoFatura, faturaDaCompra } from './calculos.js';
+import { criarProximoMes, fechamentoDe, opGasto, periodoFatura, faturaDaCompra } from './calculos.js';
 
 const descChave = (s) => norm(s).replace(/[^a-z0-9]/g, '').slice(0, 14);
 const chaveItem = (l) => `${l.data}|${Number(l.valor).toFixed(2)}|${descChave(l.descricao)}`;
@@ -191,7 +191,7 @@ export function cartaoDoGasto(dados, mes, g) {
 
 // Garante que um gasto de crédito do seu mês esteja no cartão (sem duplicar). Devolve o lançamento criado, ou null.
 export function garantirNoCartao(dados, mes, g) {
-  if (operacaoDe(dados, g.tipo) === 'Débito') return null;
+  if (opGasto(dados, g) === 'Débito') return null;
   if (!g.valor) return null; // valor zero (ex.: pago em outro cartão) não vai para o cartão
   if (cartaoDoGasto(dados, mes, g)) return null;
   const data = g.data || periodoFatura(dados, mes).inicio; // sem data: primeiro dia da fatura

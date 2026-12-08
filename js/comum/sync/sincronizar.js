@@ -14,7 +14,7 @@ const VERSAO = 1;
 const GUARDAR_APAGADOS_DIAS = 180;
 
 // Configurações que valem para todos os aparelhos (tema, fonte etc. ficam em cada um)
-const CONFIG_COMUM = ['diaFechamento', 'pessoaPadrao', 'pessoas'];
+const CONFIG_COMUM = ['diaFechamento', 'pessoaPadrao', 'pessoas', 'categoriasUnificadas'];
 
 function ordenarChaves(v) {
   if (Array.isArray(v)) return v.map(ordenarChaves);

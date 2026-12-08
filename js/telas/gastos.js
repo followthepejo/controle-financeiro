@@ -1,6 +1,6 @@
 // Gastos do mês no Crédito ou no Débito (aberto pelo Painel), com filtro por categoria.
 import { html, montar, brl, nomeMes, dataCurta } from '../comum/util.js';
-import { operacaoDe } from '../comum/calculos.js';
+import { opGasto } from '../comum/calculos.js';
 import { I } from '../ui.js';
 
 export function render(est, raiz, ctx) {
@@ -8,7 +8,7 @@ export function render(est, raiz, ctx) {
   const op = est.gastosOp === 'Débito' ? 'Débito' : 'Crédito';
   const mes = d.meses.find((m) => m.id === est.mesId);
   if (!mes) { ctx.irPara('inicio'); return; }
-  const daOp = mes.gastos.filter((g) => (operacaoDe(d, g.tipo) === 'Débito' ? 'Débito' : 'Crédito') === op);
+  const daOp = mes.gastos.filter((g) => opGasto(d, g) === op);
   const cats = [...new Set(daOp.map((g) => g.tipo || 'Sem categoria'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const filtro = cats.includes(est.gastosCat) ? est.gastosCat : '';
   const lista = daOp.filter((g) => !filtro || (g.tipo || 'Sem categoria') === filtro)

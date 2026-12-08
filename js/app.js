@@ -5,6 +5,8 @@ import { sincronizarComRepo } from './comum/sync/orquestrar.js';
 import { decompor, aplicarDiferenca } from './comum/sync/sincronizar.js';
 import { faturaDaCompra } from './comum/calculos.js';
 import { importarChave } from './comum/sync/cripto.js';
+import { unificarCategorias } from './comum/cadastros.js';
+import { operacaoDe } from './comum/calculos.js';
 import * as cofre from './cofre-local.js';
 import { aplicarTema, aparenciaEfetiva } from './tema.js';
 import { I, tecladoPin, aplicarLarguras } from './ui.js';
@@ -65,6 +67,7 @@ function sincronizar() {
         if (est.versao !== v0) { est.dados = aplicarDiferenca(base, est.dados, r.dados); denovo = true; }
         else est.dados = r.dados;
         normalizar(est.dados);
+        setTimeout(organizarCategorias, 0);
       } else if (est.versao !== v0) denovo = true; // o que você mexeu agora vai na próxima rodada
       est.sinc = r.estado; est.cache = r.cache; est.ultima = Date.now(); est.erro = null;
       await persistir();
@@ -152,7 +155,15 @@ function telaParear(msg = '') {
 }
 
 // ---------- app ----------
+// uma vez só: junta as categorias "C"/"D" (o crédito/débito passa a ficar em cada gasto)
+function organizarCategorias() {
+  if (!est.dados || !est.dados.categorias.length || est.dados.config.categoriasUnificadas) return;
+  const r = unificarCategorias(est.dados, operacaoDe);
+  if (r) { salvar(); avisar(`Categorias organizadas: ${r.juntadas.length} grupos juntados. Crédito/débito agora fica em cada gasto.`); }
+}
+
 function abrirApp() {
+  organizarCategorias();
   travarTela(false);
   aplicarTema(aparenciaEfetiva(est.dados.config));
   const ids = est.dados.meses.map((m) => m.id);

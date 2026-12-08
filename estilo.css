@@ -314,6 +314,7 @@ body.travada .entrada { position: fixed; inset: 0; min-height: 0; height: 100%; 
 .pag-fatura .barra i { background: var(--pos); }
 .pag-fatura.quitada { border-color: color-mix(in srgb, var(--pos) 45%, var(--borda)); }
 .pag-fatura .etiqueta svg { width: 13px; height: 13px; vertical-align: -2px; }
-.pag-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 4px; }
+.pag-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.pag-form .btn { grid-column: 1 / -1; }
 .pag-form input { min-height: 44px; min-width: 0; }
 .pag-form .btn { padding: 0 14px; }

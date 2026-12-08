@@ -17,12 +17,64 @@ export function opGasto(dados, g) {
 // Padrão sugerido ao lançar com essa categoria (o gasto pode trocar)
 export const opPadrao = (dados, tipo) => (tipo ? operacaoDe(dados, tipo) : 'Crédito');
 
+// ---------- feriados (nacionais + estado do RJ + cidade do Rio de Janeiro) e dias úteis ----------
+function pascoa(ano) { // algoritmo de Meeus/Jones/Butcher
+  const a = ano % 19; const b = Math.floor(ano / 100); const c = ano % 100;
+  const d = Math.floor(b / 4); const e = b % 4; const f = Math.floor((b + 8) / 25); const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30; const i = Math.floor(c / 4); const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7; const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31); const dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(ano, mes - 1, dia));
+}
+const isoUTC = (dt) => dt.toISOString().slice(0, 10);
+export function feriadosRJ(ano) {
+  const p = pascoa(ano);
+  const rel = (dias) => isoUTC(new Date(p.getTime() + dias * 86400000));
+  const lista = [
+    [`${ano}-01-01`, 'Confraternização Universal'], [`${ano}-01-20`, 'São Sebastião (Rio)'],
+    [rel(-48), 'Carnaval (segunda)'], [rel(-47), 'Carnaval (terça)'], [rel(-2), 'Sexta-feira Santa'],
+    [`${ano}-04-21`, 'Tiradentes'], [`${ano}-04-23`, 'São Jorge (RJ)'], [`${ano}-05-01`, 'Dia do Trabalho'],
+    [rel(60), 'Corpus Christi (Rio)'], [`${ano}-09-07`, 'Independência'], [`${ano}-10-12`, 'Nossa Senhora Aparecida'],
+    [`${ano}-11-02`, 'Finados'], [`${ano}-11-15`, 'Proclamação da República'], [`${ano}-11-20`, 'Consciência Negra'],
+    [`${ano}-12-25`, 'Natal'],
+  ];
+  return new Map(lista);
+}
+// Dias de semana (seg–sex) do mês, sem os feriados que caem em dia de semana
+export function diasUteis(mesId) {
+  const [ano, m] = mesId.split('-').map(Number);
+  const fer = feriadosRJ(ano);
+  const total = new Date(Date.UTC(ano, m, 0)).getUTCDate();
+  let dias = 0; const feriados = [];
+  for (let dia = 1; dia <= total; dia++) {
+    const dt = new Date(Date.UTC(ano, m - 1, dia));
+    const sem = dt.getUTCDay();
+    if (sem === 0 || sem === 6) continue;
+    const iso = isoUTC(dt);
+    if (fer.has(iso)) { feriados.push({ data: iso, nome: fer.get(iso) }); continue; }
+    dias++;
+  }
+  return { dias, feriados };
+}
+// Vale refeição do mês: valor por dia × dias úteis do mês SEGUINTE (em dezembro recebe o de janeiro).
+// Os dias podem ser editados (faltas, férias…); vazio = automático.
+export function valeRefeicao(mes) {
+  const r = mes.receitas || {};
+  const porDia = Number(r.vrDia) || 0;
+  const ref = somarMes(mes.id, 1);
+  const calc = diasUteis(ref);
+  const manual = Number.isInteger(r.vrDias) && r.vrDias >= 0;
+  const dias = manual ? r.vrDias : calc.dias;
+  return { porDia, ref, dias, automatico: calc.dias, manual, feriados: calc.feriados, valor: Math.round(porDia * dias * 100) / 100 };
+}
+
 export function resumoMes(dados, mes) {
   const r = mes.receitas;
   const descontos = r.descontos.reduce((s, d) => s + d.valor, 0);
   const liquido = r.salarioBruto - descontos;
   const outras = (r.outras || []).reduce((s, x) => s + x.valor, 0);
-  const salarioTotal = liquido + r.alimentacao + r.valeCombustivel + outras;
+  const vr = valeRefeicao(mes).valor;
+  const salarioTotal = liquido + r.alimentacao + r.valeCombustivel + vr + outras;
   const ganho = salarioTotal + r.extra;
   let credito = 0; let debito = 0; let assinaturas = 0; let parcelados = 0; let avista = 0;
   const porCat = new Map();
@@ -40,7 +92,7 @@ export function resumoMes(dados, mes) {
   const gasto = credito + debito;
   const categorias = [...porCat.entries()].map(([k, valor]) => { const i = k.indexOf('|'); return { nome: k.slice(i + 1), valor, operacao: k.slice(0, i) }; }).sort((a, b) => b.valor - a.valor);
   return {
-    liquido, descontos, outras, salarioTotal, ganho, credito, debito, gasto, saldo: ganho - gasto,
+    liquido, descontos, outras, vr, salarioTotal, ganho, credito, debito, gasto, saldo: ganho - gasto,
     tetoCredito: mes.tetos.credito, tetoDebito: mes.tetos.debito,
     usoCredito: mes.tetos.credito ? credito / mes.tetos.credito : 0,
     usoDebito: mes.tetos.debito ? debito / mes.tetos.debito : 0,
@@ -83,7 +135,7 @@ export function criarProximoMes(origem) {
     erros,
     mes: {
       id, proximaRef, tetos: { ...origem.tetos },
-      receitas: { ...origem.receitas, extra: 0, descontos: origem.receitas.descontos.map((x) => ({ ...x })), outras: (origem.receitas.outras || []).map((x) => ({ ...x })) },
+      receitas: { ...origem.receitas, extra: 0, vrDias: null, descontos: origem.receitas.descontos.map((x) => ({ ...x })), outras: (origem.receitas.outras || []).map((x) => ({ ...x })) },
       gastos,
     },
   };

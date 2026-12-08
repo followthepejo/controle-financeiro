@@ -1,7 +1,7 @@
 // Mês (igual à aba Mês do PC): referência do fechamento, Dívidas (tetos), Demonstrativos (receitas) e os gastos do mês.
 // Tocar num gasto abre a edição; o mesmo lançamento no cartão acompanha.
 import { html, montar, cru, brl, nomeMes, dataBR, dataCurta, hojeISO, lerValor, avisar, confirmar, norm, somarMes } from '../comum/util.js';
-import { resumoMes, diasRestantes, periodoFatura, operacaoDe, opGasto, lerParcela, ordenarPadraoGastos, grupoGasto, ehAssinaturaGasto, classeSaldo, classeGasto, criarProximoMes } from '../comum/calculos.js';
+import { resumoMes, diasRestantes, periodoFatura, operacaoDe, opGasto, lerParcela, ordenarPadraoGastos, grupoGasto, ehAssinaturaGasto, classeSaldo, classeGasto, criarProximoMes, valeRefeicao } from '../comum/calculos.js';
 import { cartaoDoGasto, garantirNoCartao, mesAlvo } from '../comum/conciliar.js';
 import { seletorMes, I } from '../ui.js';
 import { blocoPagamento, ligarPagamento } from '../pagamento-fatura.js';
@@ -28,6 +28,7 @@ export function render(est, raiz, ctx) {
   rec.descontos = rec.descontos || []; rec.outras = rec.outras || [];
   mes.tetos = mes.tetos || {};
   const r = resumoMes(d, mes);
+  const vr = valeRefeicao(mes);
   const dias = diasRestantes(mes);
   const porDia = dias > 0 ? r.saldo / dias : null;
   const per = periodoFatura(d, mes);
@@ -99,6 +100,12 @@ export function render(est, raiz, ctx) {
         <tr class="total"><td>Salário mensal líquido</td><td class="num">${brl(r.liquido)}</td></tr>
         <tr><td>Alimentação</td><td class="num">${campo('data-rec="alimentacao"', rec.alimentacao)}</td></tr>
         <tr><td>Vale combustível</td><td class="num">${campo('data-rec="valeCombustivel"', rec.valeCombustivel)}</td></tr>
+        <tr><td>Vale refeição <span class="sutil">(por dia trabalhado)</span></td><td class="num">${campo('data-vr="dia"', vr.porDia)}</td></tr>
+        <tr class="sub"><td>Dias úteis de ${NOMES[Number(vr.ref.slice(5, 7)) - 1].toLowerCase()}
+            <small class="sutil bloco">${vr.feriados.length ? `Sem fins de semana e ${vr.feriados.map((f) => `${f.data.slice(8)}/${f.data.slice(5, 7)} ${f.nome}`).join(', ')}` : 'Sem fins de semana'}</small>
+            ${vr.manual ? html`<button class="btn link" data-acao="vr-auto">voltar ao automático (${vr.automatico})</button>` : ''}</td>
+          <td class="num"><input class="num-campo dias-campo ${vr.manual ? 'editado' : ''}" data-vr="dias" value="${vr.dias}" inputmode="numeric" maxlength="2" aria-label="Dias trabalhados"></td></tr>
+        <tr><td>Vale refeição <span class="sutil">(${vr.dias} × ${brl(vr.porDia)})</span></td><td class="num">${brl(vr.valor)}</td></tr>
         ${rec.outras.map((x, i) => html`<tr><td><input data-out-d="${i}" value="${x.descricao}" aria-label="Receita"></td><td class="num">${campo(`data-out-v="${i}"`, x.valor)}<button class="icone-btn pequeno" data-out-x="${i}" aria-label="Remover receita">${I.lixo}</button></td></tr>`)}
         <tr class="sub"><td colspan="2"><button class="btn link" data-acao="add-receita">${I.mais} outra receita (fixa todo mês)</button></td></tr>
         <tr class="total"><td>Valor salário total</td><td class="num">${brl(r.salarioTotal)}</td></tr>
@@ -125,9 +132,17 @@ export function render(est, raiz, ctx) {
     if (ds.ref !== undefined) { if (el.value) mes.proximaRef = el.value; return true; }
     if (ds.descD !== undefined) { rec.descontos[ds.descD].descricao = el.value.trim(); return true; }
     if (ds.outD !== undefined) { rec.outras[ds.outD].descricao = el.value.trim(); return true; }
+    if (ds.vr === 'dias') { // vazio = automático (dias úteis do mês seguinte)
+      const tx = el.value.trim();
+      if (tx === '') { rec.vrDias = null; return true; }
+      const n = Number(tx);
+      if (!Number.isInteger(n) || n < 0 || n > 31) { avisar('Dias: um número de 0 a 31.', 'erro'); return false; }
+      rec.vrDias = n; return true;
+    }
     const v = el.value.trim() === '' ? 0 : lerValor(el.value);
     if (!Number.isFinite(v)) { avisar('Valor inválido. Use números, ex.: 400 ou 400,50.', 'erro'); return false; }
     if (ds.rec) rec[ds.rec] = v;
+    else if (ds.vr === 'dia') rec.vrDia = v;
     else if (ds.teto) mes.tetos[ds.teto] = v;
     else if (ds.descV !== undefined) rec.descontos[ds.descV].valor = v;
     else if (ds.outV !== undefined) rec.outras[ds.outV].valor = v;
@@ -166,6 +181,7 @@ export function render(est, raiz, ctx) {
       else if (b.dataset.acao === 'add-desconto') rec.descontos.push({ descricao: 'Desconto', valor: 0 });
       else if (b.dataset.acao === 'add-receita') rec.outras.push({ descricao: 'Nova receita', valor: 0 });
       else if (b.dataset.acao === 'proximo') { await criarProximo(); return; }
+      else if (b.dataset.acao === 'vr-auto') rec.vrDias = null;
       else return;
       await ctx.salvar(); ctx.redesenhar(); return;
     }

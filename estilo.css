@@ -321,3 +321,6 @@ body.travada .entrada { position: fixed; inset: 0; min-height: 0; height: 100%; 
 .pag-form .btn { padding: 0 14px; }
 
 .aviso-texto { color: var(--aviso); font-size: .8rem; }
+input.editado { border-color: var(--acento); }
+.dias-campo { max-width: 70px; }
+small.bloco { display: block; margin-top: 2px; }
